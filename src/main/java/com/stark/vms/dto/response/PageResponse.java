@@ -25,14 +25,17 @@ public class PageResponse<T> {
     @Schema(description = "Requested page size", example = "10")
     private int pageSize;
 
-    @Schema(description = "Total number of matching elements across all pages", example = "25")
+    @Schema(description = "Total number of matching elements across all pages", example = "10")
     private long totalElements;
 
-    @Schema(description = "Total number of available pages", example = "3")
+    @Schema(description = "Total number of available pages", example = "1")
     private int totalPages;
 
-    @Schema(description = "True when this is the final page", example = "false")
+    @Schema(description = "True when this is the final page", example = "true")
     private boolean last;
+
+    @Schema(description = "True when subsequent pages exist", example = "false")
+    private boolean hasNext;
 
     public static <T> PageResponse<T> fromPage(Page<T> page) {
         return PageResponse.<T>builder()
@@ -42,6 +45,7 @@ public class PageResponse<T> {
                 .totalElements(page.getTotalElements())
                 .totalPages(page.getTotalPages())
                 .last(page.isLast())
+                .hasNext(page.hasNext())
                 .build();
     }
 }

@@ -3,6 +3,9 @@ package com.stark.vms.service;
 import com.stark.vms.dto.request.VehicleRequest;
 import com.stark.vms.dto.response.VehicleResponse;
 import com.stark.vms.entity.Vehicle;
+import com.stark.vms.enums.FuelType;
+import com.stark.vms.enums.VehicleStatus;
+import com.stark.vms.enums.VehicleType;
 import com.stark.vms.exception.DuplicateResourceException;
 import com.stark.vms.exception.ResourceNotFoundException;
 import com.stark.vms.repository.VehicleRepository;
@@ -44,22 +47,32 @@ class VehicleServiceImplTest {
     @BeforeEach
     void setUp() {
         sampleRequest = VehicleRequest.builder()
-                .vehicleNumber("DHAKA-METRO-GA-1234")
-                .company("Acme Logistics")
-                .type("Truck")
-                .brand("Volvo")
-                .model("FH16")
-                .status("ACTIVE")
+                .vehicleNumber("DHA-METRO-GA-11-1001")
+                .vehicleType(VehicleType.CAR)
+                .brand("Toyota")
+                .model("Corolla Altis")
+                .manufacturingYear(2022)
+                .color("Silver")
+                .fuelType(FuelType.OCTANE)
+                .seatingCapacity(5)
+                .driverName("Rahim Uddin")
+                .driverPhone("+8801711000001")
+                .status(VehicleStatus.Available)
                 .build();
 
         sampleVehicle = Vehicle.builder()
                 .id(1L)
-                .vehicleNumber("DHAKA-METRO-GA-1234")
-                .company("Acme Logistics")
-                .type("Truck")
-                .brand("Volvo")
-                .model("FH16")
-                .status("ACTIVE")
+                .vehicleNumber("DHA-METRO-GA-11-1001")
+                .vehicleType(VehicleType.CAR)
+                .brand("Toyota")
+                .model("Corolla Altis")
+                .manufacturingYear(2022)
+                .color("Silver")
+                .fuelType(FuelType.OCTANE)
+                .seatingCapacity(5)
+                .driverName("Rahim Uddin")
+                .driverPhone("+8801711000001")
+                .status(VehicleStatus.Available)
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())
                 .build();
@@ -68,16 +81,18 @@ class VehicleServiceImplTest {
     @Test
     @DisplayName("Create vehicle succeeds when vehicle number is unique")
     void testCreateVehicleSuccess() {
-        when(vehicleRepository.existsByVehicleNumber("DHAKA-METRO-GA-1234")).thenReturn(false);
+        when(vehicleRepository.existsByVehicleNumber("DHA-METRO-GA-11-1001")).thenReturn(false);
         when(vehicleRepository.save(any(Vehicle.class))).thenReturn(sampleVehicle);
 
         VehicleResponse response = vehicleService.createVehicle(sampleRequest);
 
         assertNotNull(response);
         assertEquals(1L, response.getId());
-        assertEquals("DHAKA-METRO-GA-1234", response.getVehicleNumber());
-        assertEquals("Acme Logistics", response.getCompany());
-        assertEquals("ACTIVE", response.getStatus());
+        assertEquals("DHA-METRO-GA-11-1001", response.getVehicleNumber());
+        assertEquals(VehicleType.CAR, response.getVehicleType());
+        assertEquals("Toyota", response.getBrand());
+        assertEquals("Corolla Altis", response.getModel());
+        assertEquals(VehicleStatus.Available, response.getStatus());
 
         verify(vehicleRepository, times(1)).save(any(Vehicle.class));
     }
@@ -85,7 +100,7 @@ class VehicleServiceImplTest {
     @Test
     @DisplayName("Create vehicle throws DuplicateResourceException on duplicate vehicle number")
     void testCreateVehicleDuplicateNumberThrowsException() {
-        when(vehicleRepository.existsByVehicleNumber("DHAKA-METRO-GA-1234")).thenReturn(true);
+        when(vehicleRepository.existsByVehicleNumber("DHA-METRO-GA-11-1001")).thenReturn(true);
 
         assertThrows(DuplicateResourceException.class, () -> vehicleService.createVehicle(sampleRequest));
 
@@ -101,7 +116,8 @@ class VehicleServiceImplTest {
 
         assertNotNull(response);
         assertEquals(1L, response.getId());
-        assertEquals("DHAKA-METRO-GA-1234", response.getVehicleNumber());
+        assertEquals("DHA-METRO-GA-11-1001", response.getVehicleNumber());
+        assertEquals(VehicleType.CAR, response.getVehicleType());
     }
 
     @Test
@@ -122,12 +138,12 @@ class VehicleServiceImplTest {
         when(vehicleRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
 
         Page<VehicleResponse> result = vehicleService.getVehicles(
-                "DHAKA", "Acme Logistics", "Truck", "Volvo", "FH16", "ACTIVE", pageable
+                "DHA-METRO", VehicleType.CAR, "Toyota", "Corolla Altis", FuelType.OCTANE, VehicleStatus.Available, pageable
         );
 
         assertNotNull(result);
         assertEquals(1, result.getTotalElements());
-        assertEquals("DHAKA-METRO-GA-1234", result.getContent().get(0).getVehicleNumber());
+        assertEquals("DHA-METRO-GA-11-1001", result.getContent().get(0).getVehicleNumber());
         verify(vehicleRepository, times(1)).findAll(any(Specification.class), eq(pageable));
     }
 
@@ -135,7 +151,7 @@ class VehicleServiceImplTest {
     @DisplayName("Update vehicle succeeds when vehicle number is unique for this ID")
     void testUpdateVehicleSuccess() {
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(sampleVehicle));
-        when(vehicleRepository.existsByVehicleNumberAndIdNot("DHAKA-METRO-GA-1234", 1L)).thenReturn(false);
+        when(vehicleRepository.existsByVehicleNumberAndIdNot("DHA-METRO-GA-11-1001", 1L)).thenReturn(false);
         when(vehicleRepository.save(any(Vehicle.class))).thenReturn(sampleVehicle);
 
         VehicleResponse response = vehicleService.updateVehicle(1L, sampleRequest);
@@ -149,7 +165,7 @@ class VehicleServiceImplTest {
     @DisplayName("Update vehicle throws DuplicateResourceException when another vehicle has the same number")
     void testUpdateVehicleDuplicateNumberThrowsException() {
         when(vehicleRepository.findById(1L)).thenReturn(Optional.of(sampleVehicle));
-        when(vehicleRepository.existsByVehicleNumberAndIdNot("DHAKA-METRO-GA-1234", 1L)).thenReturn(true);
+        when(vehicleRepository.existsByVehicleNumberAndIdNot("DHA-METRO-GA-11-1001", 1L)).thenReturn(true);
 
         assertThrows(DuplicateResourceException.class, () -> vehicleService.updateVehicle(1L, sampleRequest));
 
@@ -171,7 +187,6 @@ class VehicleServiceImplTest {
         doNothing().when(vehicleRepository).deleteById(1L);
 
         assertDoesNotThrow(() -> vehicleService.deleteVehicle(1L));
-
         verify(vehicleRepository, times(1)).deleteById(1L);
     }
 
@@ -181,7 +196,6 @@ class VehicleServiceImplTest {
         when(vehicleRepository.existsById(99L)).thenReturn(false);
 
         assertThrows(ResourceNotFoundException.class, () -> vehicleService.deleteVehicle(99L));
-
         verify(vehicleRepository, never()).deleteById(99L);
     }
 }

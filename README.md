@@ -10,9 +10,11 @@ A secure, maintainable, RESTful backend service built with Java and Spring Boot 
 - User registration and stateless JWT-based authentication
 - BCrypt password hashing and custom password strength validation
 - Role-based authorization (`USER`, `ADMIN`)
-- Full Vehicle CRUD operations with strict service- and database-level `vehicleNumber` uniqueness enforcement
+- Full Vehicle CRUD operations with strict service- and database-level `vehicleNumber` uniqueness enforcement (returns HTTP `409 Conflict`)
 - Pagination, sorting, searching, and multi-attribute filtering for vehicle listings
 - Centralized, consistent JSON error handling and OpenAPI 3 / Swagger documentation
+- Automatic database schema migrations via Flyway (`V1`, `V2`, `V3`)
+- Initial seed data initialization for development and reference catalogs (20 fleet vehicles)
 
 ---
 
@@ -20,7 +22,7 @@ A secure, maintainable, RESTful backend service built with Java and Spring Boot 
 
 | Category | Technology |
 |---|---|
-| Language & Runtime | Java 21 (bytecode target; verified on JDK 26) |
+| Language & Runtime | Java 21 (bytecode target; verified on JDK 21 / 26) |
 | Framework | Spring Boot 4.2.0 (Spring Framework 7.1.0) |
 | Build Tool | Apache Maven (Maven Wrapper `mvnw` / `mvnw.cmd` included) |
 | Web & Validation | Spring WebMVC, Jakarta Bean Validation (`spring-boot-starter-validation`) |
@@ -68,6 +70,7 @@ stark-vms-backend/
 │   ├── main/
 │   │   ├── java/com/stark/vms/
 │   │   │   ├── config/
+│   │   │   │   ├── DataSeeder.java              # Seeds default users and 20 reference vehicles
 │   │   │   │   ├── EnvLoader.java               # Loads local .env into System properties
 │   │   │   │   └── OpenApiConfig.java           # Swagger/OpenAPI Bearer JWT configuration
 │   │   │   ├── controller/
@@ -80,7 +83,11 @@ stark-vms-backend/
 │   │   │   ├── entity/
 │   │   │   │   ├── Role.java                    # USER, ADMIN
 │   │   │   │   ├── User.java                    # User entity implementing UserDetails
-│   │   │   │   └── Vehicle.java                 # Vehicle entity
+│   │   │   │   └── Vehicle.java                 # Vehicle entity (11 business fields)
+│   │   │   ├── enums/
+│   │   │   │   ├── FuelType.java                # OCTANE, PETROL, DIESEL, CNG, LPG, HYBRID, ELECTRIC
+│   │   │   │   ├── VehicleStatus.java           # Available, Active, Inactive, Maintence
+│   │   │   │   └── VehicleType.java             # CAR, SUV, MICROBUS, VAN, TRUCK, PICKUP, BUS, MOTORCYCLE
 │   │   │   ├── exception/
 │   │   │   │   ├── DuplicateResourceException.java
 │   │   │   │   ├── ErrorResponse.java
@@ -110,11 +117,14 @@ stark-vms-backend/
 │   │       ├── application.properties           # Shared base configuration
 │   │       ├── application-dev.properties       # Development profile
 │   │       ├── application-prod.properties      # Production profile
-│   │       └── db/migration/
-│   │           ├── V1__create_users_table.sql
-│   │           └── V2__create_vehicles_table.sql
+│   │       └── db/
+│   │           ├── migration/
+│   │           │   ├── V1__create_users_table.sql
+│   │           │   ├── V2__create_vehicles_table.sql
+│   │           │   └── V3__update_vehicles_table_schema.sql
+│   │           └── mock-data.sql                # 20 mock vehicles SQL seed script
 │   └── test/
-│       ├── java/com/stark/vms/                  # Unit, integration, security, Flyway & OpenAPI tests
+│       ├── java/com/stark/vms/                  # Unit, integration, security, Flyway & OpenAPI tests (61 tests)
 │       └── resources/
 │           └── application-test.properties      # Isolated H2 (MySQL mode) test config
 ├── .env.example
@@ -148,6 +158,34 @@ CREATE DATABASE IF NOT EXISTS stark_vms
 3. Schema tables (`users` and `vehicles`), unique constraints (`uq_users_email`, `uq_vehicles_vehicle_number`), and search indexes are created and version-controlled automatically by **Flyway** on startup via:
    - `src/main/resources/db/migration/V1__create_users_table.sql`
    - `src/main/resources/db/migration/V2__create_vehicles_table.sql`
+   - `src/main/resources/db/migration/V3__update_vehicles_table_schema.sql`
+
+4. **Initial Mock Data Seeding:**
+   On application startup, `DataSeeder` (`com.stark.vms.config.DataSeeder`) automatically seeds 20 vehicles from the reference catalog and 2 default authentication accounts if the database is empty:
+   - **Fleet Manager:** `fleet@stark.com` / `FleetPass123!` (Role `USER`)
+   - **System Admin:** `admin@stark.com` / `AdminPass123!` (Role `ADMIN`)
+   - **Vehicles (20 reference records):**
+     1. `DHA-METRO-GA-11-1001` | CAR | Toyota Corolla Altis | 2022 | Silver | OCTANE | 5 Seats | Rahim Uddin (+8801711000001) | Available
+     2. `DHA-METRO-GA-11-1002` | CAR | Honda Civic | 2023 | White | PETROL | 5 Seats | Karim Ahmed (+8801711000002) | Active
+     3. `DHA-METRO-GHA-13-2001` | SUV | Toyota Land Cruiser Prado | 2021 | Black | DIESEL | 7 Seats | Jamal Hossain (+8801711000003) | Available
+     4. `DHA-METRO-GHA-13-2002` | SUV | Mitsubishi Pajero Sport | 2020 | Pearl White | DIESEL | 7 Seats | Kamal Mia (+8801711000004) | Maintence
+     5. `DHA-METRO-CHA-15-3001` | MICROBUS | Toyota HiAce | 2022 | Silver | CNG | 12 Seats | Rafiqul Islam (+8801711000005) | Available
+     6. `DHA-METRO-CHA-15-3002` | MICROBUS | Nissan Urvan | 2019 | White | DIESEL | 14 Seats | Shafiqul Alam (+8801711000006) | Active
+     7. `DHA-METRO-MA-17-4001` | VAN | Suzuki Every | 2021 | White | LPG | 7 Seats | bellal Hossain (+8801711000007) | Available
+     8. `DHA-METRO-TA-19-5001` | TRUCK | Tata LPT 1615 | 2018 | Blue | DIESEL | 3 Seats | Monirul Islam (+8801711000008) | Active
+     9. `DHA-METRO-TA-19-5002` | TRUCK | Isuzu NKR | 2020 | White | DIESEL | 3 Seats | Habibur Rahman (+8801711000009) | Available
+     10. `DHA-METRO-NA-21-6001` | PICKUP | Mahindra Bolero Pik-Up | 2021 | White | DIESEL | 2 Seats | Sohrab Ali (+8801711000010) | Available
+     11. `DHA-METRO-NA-21-6002` | PICKUP | Toyota Hilux | 2023 | Grey | DIESEL | 5 Seats | Anwar Hossain (+8801711000011) | Active
+     12. `DHA-METRO-BA-23-7001` | BUS | Hino 1J Plus | 2019 | Green | DIESEL | 40 Seats | Delwar Hossain (+8801711000012) | Available
+     13. `DHA-METRO-BA-23-7002` | BUS | Ashok Leyland Viking | 2018 | Blue | CNG | 45 Seats | Mizanur Rahman (+8801711000013) | Maintence
+     14. `DHA-METRO-LA-25-8001` | MOTORCYCLE | Yamaha FZ-S V3 | 2023 | Matte Black | OCTANE | 2 Seats | Tanvir Hasan (+8801711000014) | Available
+     15. `DHA-METRO-LA-25-8002` | MOTORCYCLE | Bajaj Pulsar 150 | 2022 | Red | PETROL | 2 Seats | Sajid Khan (+8801711000015) | Active
+     16. `CTG-METRO-GA-11-9001` | CAR | Toyota Axio Hybrid | 2021 | Pearl | HYBRID | 5 Seats | Faruk Ahmed (+8801711000016) | Available
+     17. `CTG-METRO-GA-11-9002` | CAR | Toyota Premio | 2020 | Red Wine | OCTANE | 5 Seats | Nasir Uddin (+8801711000017) | Available
+     18. `CTG-METRO-GHA-13-9003` | SUV | Hyundai Tucson | 2023 | Dark Grey | HYBRID | 5 Seats | Imran Hossain (+8801711000018) | Available
+     19. `SYL-METRO-GA-11-9004` | CAR | BYD Atto 3 | 2024 | Blue | ELECTRIC | 5 Seats | Zahidul Islam (+8801711000019) | Available
+     20. `RAJ-METRO-CHA-15-9005` | MICROBUS | Toyota Noah | 2021 | Black | HYBRID | 8 Seats | Alamin Mia (+8801711000020) | Inactive
+   - Alternatively, execute the raw SQL script `src/main/resources/db/mock-data.sql` directly into MySQL.
 
 ---
 
@@ -228,7 +266,7 @@ All endpoints wrap successful payloads in `ApiResponse<T>`:
   "success": true,
   "message": "...",
   "data": { ... },
-  "timestamp": "2026-11-25T19:30:00"
+  "timestamp": "2026-11-27T11:00:00"
 }
 ```
 
@@ -263,10 +301,10 @@ All endpoints wrap successful payloads in `ApiResponse<T>`:
       "fullName": "John Doe",
       "email": "john.doe@example.com",
       "role": "USER",
-      "createdAt": "2026-11-25T19:30:00"
+      "createdAt": "2026-11-27T11:00:00"
     }
   },
-  "timestamp": "2026-11-25T19:30:00"
+  "timestamp": "2026-11-27T11:00:00"
 }
 ```
 
@@ -285,7 +323,7 @@ All endpoints wrap successful payloads in `ApiResponse<T>`:
 All error responses (`400`, `401`, `403`, `404`, `405`, `409`, `500`) follow:
 ```json
 {
-  "timestamp": "2026-11-25T19:30:00",
+  "timestamp": "2026-11-27T11:00:00",
   "status": 400,
   "error": "Bad Request",
   "message": "Validation failed for one or more fields",
@@ -298,7 +336,17 @@ All error responses (`400`, `401`, `403`, `404`, `405`, `409`, `500`) follow:
 
 ---
 
-## 11. Vehicle CRUD API Documentation
+## 11. Vehicle Entity & CRUD API Documentation
+
+The vehicle entity model contains 11 fields (the legacy `company` and `type` fields have been removed and replaced):
+
+### Supported Enums
+
+- **VehicleType:** `CAR`, `SUV`, `MICROBUS`, `VAN`, `TRUCK`, `PICKUP`, `BUS`, `MOTORCYCLE`
+- **FuelType:** `OCTANE`, `PETROL`, `DIESEL`, `CNG`, `LPG`, `HYBRID`, `ELECTRIC`
+- **VehicleStatus:** `Available`, `Active`, `Inactive`, `Maintence`
+
+### Protected Endpoints
 
 All `/api/v1/vehicles/**` endpoints require:
 ```http
@@ -315,41 +363,60 @@ Unauthenticated or invalid/expired tokens receive `401 Unauthorized`; insufficie
 | `DELETE` | `/api/v1/vehicles/{id}` | Delete a vehicle by ID | `200 OK` |
 
 #### `POST /api/v1/vehicles` & `PUT /api/v1/vehicles/{id}` Request Body
-All 6 business fields are required (`@NotBlank`):
+
 ```json
 {
-  "vehicleNumber": "DHAKA-METRO-GA-1234",
-  "company": "Acme Logistics",
-  "type": "Sedan",
+  "vehicleNumber": "DHA-METRO-GA-11-1001",
+  "vehicleType": "CAR",
   "brand": "Toyota",
-  "model": "Corolla",
-  "status": "ACTIVE"
+  "model": "Corolla Altis",
+  "manufacturingYear": 2022,
+  "color": "Silver",
+  "fuelType": "OCTANE",
+  "seatingCapacity": 5,
+  "driverName": "Rahim Uddin",
+  "driverPhone": "+8801711000001",
+  "status": "Available"
 }
 ```
-- **Duplicate Vehicle Number Rule:** Creating a duplicate `vehicleNumber` or updating a vehicle to a `vehicleNumber` owned by a different vehicle returns `409 Conflict`. Updating a vehicle while keeping its own `vehicleNumber` is permitted.
+
+- **Validation Rules:**
+  - `vehicleNumber`: `@NotBlank`, max 50 characters, globally unique
+  - `vehicleType`: `@NotNull`, must be one of `CAR`, `SUV`, `MICROBUS`, `VAN`, `TRUCK`, `PICKUP`, `BUS`, `MOTORCYCLE`
+  - `brand`: `@NotBlank`, max 50 characters
+  - `model`: `@NotBlank`, max 50 characters
+  - `manufacturingYear`: `@Min(1900)`, `@Max(2100)`
+  - `color`: max 50 characters
+  - `fuelType`: `@NotNull`, must be one of `OCTANE`, `PETROL`, `DIESEL`, `CNG`, `LPG`, `HYBRID`, `ELECTRIC`
+  - `seatingCapacity`: `@Min(1)`, `@Max(150)`
+  - `driverName`: max 100 characters
+  - `driverPhone`: max 50 characters
+  - `status`: `@NotNull`, must be one of `Available`, `Active`, `Inactive`, `Maintence` (defaults to `Available`)
+
+- **Duplicate Vehicle Number Rule:** Creating a duplicate `vehicleNumber` or updating a vehicle to a `vehicleNumber` owned by another vehicle returns `409 Conflict`. Updating a vehicle while keeping its own `vehicleNumber` is permitted.
 
 ---
 
 ## 12. Pagination and Filtering
 
-`GET /api/v1/vehicles` supports pagination, sorting, search, and filtering via query parameters:
+`GET /api/v1/vehicles` supports pagination, sorting, search, and multi-attribute filtering via query parameters:
 
 | Parameter | Default | Description |
 |---|---|---|
-| `page` | `0` | Zero-based page index |
+| `page` | `0` | Zero-based page index (`page=0` is first page) |
 | `size` | `10` | Page size (clamped safely between `1` and `100`) |
-| `sortBy` | `createdAt` | Allowed fields: `id`, `vehicleNumber`, `company`, `type`, `brand`, `model`, `status`, `createdAt`, `updatedAt` |
+| `sortBy` | `createdAt` | Allowed fields: `id`, `vehicleNumber`, `vehicleType`, `brand`, `model`, `manufacturingYear`, `color`, `fuelType`, `seatingCapacity`, `driverName`, `driverPhone`, `status`, `createdAt`, `updatedAt` |
 | `sortDir` | `desc` | Sort direction: `asc` or `desc` |
 | `search` | *(optional)* | Case-insensitive partial match against `vehicleNumber` |
-| `company` | *(optional)* | Case-insensitive exact filter on `company` |
-| `type` | *(optional)* | Case-insensitive exact filter on `type` |
+| `vehicleType` | *(optional)* | Exact enum filter (`CAR`, `SUV`, `MICROBUS`, `VAN`, `TRUCK`, `PICKUP`, `BUS`, `MOTORCYCLE`) |
 | `brand` | *(optional)* | Case-insensitive exact filter on `brand` |
 | `model` | *(optional)* | Case-insensitive exact filter on `model` |
-| `status` | *(optional)* | Case-insensitive exact filter on `status` |
+| `fuelType` | *(optional)* | Exact enum filter (`OCTANE`, `PETROL`, `DIESEL`, `CNG`, `LPG`, `HYBRID`, `ELECTRIC`) |
+| `status` | *(optional)* | Exact enum filter (`Available`, `Active`, `Inactive`, `Maintence`) |
 
 **Example Request:**
 ```http
-GET /api/v1/vehicles?page=0&size=10&sortBy=vehicleNumber&sortDir=asc&search=DHAKA&status=ACTIVE
+GET /api/v1/vehicles?page=0&size=10&sortBy=vehicleNumber&sortDir=asc&vehicleType=CAR&status=Available
 ```
 
 **Response (`200 OK`):**
@@ -361,23 +428,29 @@ GET /api/v1/vehicles?page=0&size=10&sortBy=vehicleNumber&sortDir=asc&search=DHAK
     "content": [
       {
         "id": 1,
-        "vehicleNumber": "DHAKA-METRO-GA-1234",
-        "company": "Acme Logistics",
-        "type": "Sedan",
+        "vehicleNumber": "DHA-METRO-GA-11-1001",
+        "vehicleType": "CAR",
         "brand": "Toyota",
-        "model": "Corolla",
-        "status": "ACTIVE",
-        "createdAt": "2026-11-25T19:30:00",
-        "updatedAt": "2026-11-25T19:30:00"
+        "model": "Corolla Altis",
+        "manufacturingYear": 2022,
+        "color": "Silver",
+        "fuelType": "OCTANE",
+        "seatingCapacity": 5,
+        "driverName": "Rahim Uddin",
+        "driverPhone": "+8801711000001",
+        "status": "Available",
+        "createdAt": "2026-11-27T11:00:00",
+        "updatedAt": "2026-11-27T11:00:00"
       }
     ],
     "pageNumber": 0,
     "pageSize": 10,
-    "totalElements": 1,
-    "totalPages": 1,
-    "last": true
+    "totalElements": 20,
+    "totalPages": 2,
+    "last": false,
+    "hasNext": true
   },
-  "timestamp": "2026-11-25T19:30:00"
+  "timestamp": "2026-11-27T11:00:00"
 }
 ```
 
@@ -399,18 +472,19 @@ Run all unit and integration tests:
 ./mvnw clean test
 ```
 
-### Test Suite Coverage
+### Test Suite Coverage (61 Tests, 0 Failures)
 - **Unit Tests:**
   - `AuthServiceImplTest` (registration, duplicate email rejection, BCrypt hashing, login, invalid credentials)
   - `VehicleServiceImplTest` (CRUD, duplicate `vehicleNumber` on create & update, not-found handling, pagination specification)
   - `JwtServiceTest` (JWT generation, role claims, validation, expiration, tampering)
   - `StrongPasswordValidatorTest` (password strength boundary cases)
   - `EnvLoaderTest` (`.env` parsing and missing-file resilience)
+  - `DataSeederTest` (verifies 20 mock vehicles and 2 default admin/user seeding)
 - **Integration & Contract Tests:**
   - `StarkVmsApplicationTests` (live embedded Tomcat server startup & `/api/v1/health` HTTP verification)
-  - `FlywayMigrationTest` (`V1` & `V2` Flyway schema migrations + Hibernate `ddl-auto=validate`)
+  - `FlywayMigrationTest` (`V1`, `V2`, and `V3` Flyway schema migrations + Hibernate `ddl-auto=validate`)
   - `AuthControllerIntegrationTest` (registration persistence, BCrypt DB check, duplicate conflict, login flow)
-  - `VehicleControllerIntegrationTest` (JWT-protected CRUD, validation errors, pagination metadata, search, filters, duplicate rejection)
+  - `VehicleControllerIntegrationTest` (JWT-protected CRUD, validation errors, pagination metadata with `last` and `hasNext`, search, filters, duplicate rejection with HTTP 409)
   - `SecurityAndExceptionHandlingTest` (`401`, `403`, expired/invalid JWTs, role escalation protection, malformed JSON, invalid parameters, `404`/`405`)
   - `OpenApiIntegrationTest` (`/v3/api-docs` contract & `/swagger-ui/index.html` availability)
 

@@ -3,6 +3,9 @@ package com.stark.vms.controller;
 import com.stark.vms.entity.Role;
 import com.stark.vms.entity.User;
 import com.stark.vms.entity.Vehicle;
+import com.stark.vms.enums.FuelType;
+import com.stark.vms.enums.VehicleStatus;
+import com.stark.vms.enums.VehicleType;
 import com.stark.vms.repository.UserRepository;
 import com.stark.vms.repository.VehicleRepository;
 import com.stark.vms.security.JwtService;
@@ -86,12 +89,17 @@ class VehicleControllerIntegrationTest {
     void testCreateVehiclePersistsRecord() throws Exception {
         String payload = """
                 {
-                    "vehicleNumber": "DHAKA-METRO-GA-1234",
-                    "company": "Acme Logistics",
-                    "type": "Sedan",
+                    "vehicleNumber": "DHA-METRO-GA-11-1001",
+                    "vehicleType": "CAR",
                     "brand": "Toyota",
-                    "model": "Corolla",
-                    "status": "ACTIVE"
+                    "model": "Corolla Altis",
+                    "manufacturingYear": 2022,
+                    "color": "Silver",
+                    "fuelType": "OCTANE",
+                    "seatingCapacity": 5,
+                    "driverName": "Rahim Uddin",
+                    "driverPhone": "+8801711000001",
+                    "status": "Available"
                 }
                 """;
 
@@ -103,38 +111,48 @@ class VehicleControllerIntegrationTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("Vehicle created successfully"))
                 .andExpect(jsonPath("$.data.id").isNumber())
-                .andExpect(jsonPath("$.data.vehicleNumber").value("DHAKA-METRO-GA-1234"))
-                .andExpect(jsonPath("$.data.company").value("Acme Logistics"))
-                .andExpect(jsonPath("$.data.type").value("Sedan"))
+                .andExpect(jsonPath("$.data.vehicleNumber").value("DHA-METRO-GA-11-1001"))
+                .andExpect(jsonPath("$.data.vehicleType").value("CAR"))
                 .andExpect(jsonPath("$.data.brand").value("Toyota"))
-                .andExpect(jsonPath("$.data.model").value("Corolla"))
-                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.model").value("Corolla Altis"))
+                .andExpect(jsonPath("$.data.manufacturingYear").value(2022))
+                .andExpect(jsonPath("$.data.color").value("Silver"))
+                .andExpect(jsonPath("$.data.fuelType").value("OCTANE"))
+                .andExpect(jsonPath("$.data.seatingCapacity").value(5))
+                .andExpect(jsonPath("$.data.driverName").value("Rahim Uddin"))
+                .andExpect(jsonPath("$.data.driverPhone").value("+8801711000001"))
+                .andExpect(jsonPath("$.data.status").value("Available"))
                 .andExpect(jsonPath("$.data.createdAt").exists())
                 .andExpect(jsonPath("$.data.updatedAt").exists());
 
-        assertTrue(vehicleRepository.existsByVehicleNumber("DHAKA-METRO-GA-1234"));
+        assertTrue(vehicleRepository.existsByVehicleNumber("DHA-METRO-GA-11-1001"));
     }
 
     @Test
     @DisplayName("Create vehicle rejects duplicate vehicleNumber with 409 Conflict")
     void testDuplicateVehicleNumberRejected() throws Exception {
         vehicleRepository.save(Vehicle.builder()
-                .vehicleNumber("DHAKA-METRO-GA-1234")
-                .company("Acme Logistics")
-                .type("Sedan")
+                .vehicleNumber("DHA-METRO-GA-11-1001")
+                .vehicleType(VehicleType.CAR)
                 .brand("Toyota")
-                .model("Corolla")
-                .status("ACTIVE")
+                .model("Corolla Altis")
+                .manufacturingYear(2022)
+                .color("Silver")
+                .fuelType(FuelType.OCTANE)
+                .seatingCapacity(5)
+                .driverName("Rahim Uddin")
+                .driverPhone("+8801711000001")
+                .status(VehicleStatus.Available)
                 .build());
 
         String duplicatePayload = """
                 {
-                    "vehicleNumber": "DHAKA-METRO-GA-1234",
-                    "company": "Beta Transport",
-                    "type": "SUV",
+                    "vehicleNumber": "DHA-METRO-GA-11-1001",
+                    "vehicleType": "SUV",
                     "brand": "Honda",
                     "model": "CR-V",
-                    "status": "ACTIVE"
+                    "fuelType": "PETROL",
+                    "status": "Available"
                 }
                 """;
 
@@ -145,7 +163,7 @@ class VehicleControllerIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("Conflict"))
-                .andExpect(jsonPath("$.message", containsString("DHAKA-METRO-GA-1234")));
+                .andExpect(jsonPath("$.message", containsString("DHA-METRO-GA-11-1001")));
     }
 
     @Test
@@ -154,11 +172,8 @@ class VehicleControllerIntegrationTest {
         String emptyPayload = """
                 {
                     "vehicleNumber": "",
-                    "company": "",
-                    "type": "",
                     "brand": "",
-                    "model": "",
-                    "status": ""
+                    "model": ""
                 }
                 """;
 
@@ -169,11 +184,10 @@ class VehicleControllerIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.validationErrors.vehicleNumber").isNotEmpty())
-                .andExpect(jsonPath("$.validationErrors.company").isNotEmpty())
-                .andExpect(jsonPath("$.validationErrors.type").isNotEmpty())
                 .andExpect(jsonPath("$.validationErrors.brand").isNotEmpty())
                 .andExpect(jsonPath("$.validationErrors.model").isNotEmpty())
-                .andExpect(jsonPath("$.validationErrors.status").isNotEmpty());
+                .andExpect(jsonPath("$.validationErrors.vehicleType").isNotEmpty())
+                .andExpect(jsonPath("$.validationErrors.fuelType").isNotEmpty());
     }
 
     @Test
@@ -182,12 +196,12 @@ class VehicleControllerIntegrationTest {
         List<Vehicle> batch = new ArrayList<>();
         for (int i = 1; i <= 12; i++) {
             batch.add(Vehicle.builder()
-                    .vehicleNumber(String.format("DHAKA-METRO-GA-%04d", i))
-                    .company("Acme Logistics")
-                    .type("Sedan")
+                    .vehicleNumber(String.format("DHA-METRO-GA-11-%04d", i))
+                    .vehicleType(VehicleType.CAR)
                     .brand("Toyota")
                     .model("Corolla")
-                    .status("ACTIVE")
+                    .fuelType(FuelType.OCTANE)
+                    .status(VehicleStatus.Available)
                     .build());
         }
         vehicleRepository.saveAll(batch);
@@ -202,7 +216,8 @@ class VehicleControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.pageSize").value(10))
                 .andExpect(jsonPath("$.data.totalElements").value(12))
                 .andExpect(jsonPath("$.data.totalPages").value(2))
-                .andExpect(jsonPath("$.data.last").value(false));
+                .andExpect(jsonPath("$.data.last").value(false))
+                .andExpect(jsonPath("$.data.hasNext").value(true));
 
         // Page 1 (remaining 2 items) with ascending sort
         mockMvc.perform(get("/api/v1/vehicles?page=1&size=10&sortBy=vehicleNumber&sortDir=asc")
@@ -211,7 +226,8 @@ class VehicleControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.content", hasSize(2)))
                 .andExpect(jsonPath("$.data.pageNumber").value(1))
                 .andExpect(jsonPath("$.data.last").value(true))
-                .andExpect(jsonPath("$.data.content[0].vehicleNumber").value("DHAKA-METRO-GA-0011"));
+                .andExpect(jsonPath("$.data.hasNext").value(false))
+                .andExpect(jsonPath("$.data.content[0].vehicleNumber").value("DHA-METRO-GA-11-0011"));
     }
 
     @Test
@@ -219,28 +235,31 @@ class VehicleControllerIntegrationTest {
     void testSearchAndFiltering() throws Exception {
         vehicleRepository.saveAll(List.of(
                 Vehicle.builder()
-                        .vehicleNumber("DHAKA-METRO-GA-1001")
-                        .company("Acme Logistics")
-                        .type("Truck")
+                        .vehicleNumber("DHA-METRO-GA-1001")
+                        .vehicleType(VehicleType.TRUCK)
                         .brand("Volvo")
                         .model("FH16")
-                        .status("ACTIVE")
+                        .fuelType(FuelType.DIESEL)
+                        .driverName("Rahim")
+                        .status(VehicleStatus.Active)
                         .build(),
                 Vehicle.builder()
-                        .vehicleNumber("DHAKA-METRO-KHA-2002")
-                        .company("Beta Fleet")
-                        .type("Van")
+                        .vehicleNumber("DHA-METRO-KHA-2002")
+                        .vehicleType(VehicleType.VAN)
                         .brand("Ford")
                         .model("Transit")
-                        .status("MAINTENANCE")
+                        .fuelType(FuelType.PETROL)
+                        .driverName("Karim")
+                        .status(VehicleStatus.Maintence)
                         .build(),
                 Vehicle.builder()
-                        .vehicleNumber("CHITTAGONG-GA-3003")
-                        .company("Acme Logistics")
-                        .type("Truck")
+                        .vehicleNumber("CTG-METRO-GA-3003")
+                        .vehicleType(VehicleType.TRUCK)
                         .brand("Scania")
                         .model("R500")
-                        .status("ACTIVE")
+                        .fuelType(FuelType.DIESEL)
+                        .driverName("Habib")
+                        .status(VehicleStatus.Active)
                         .build()
         ));
 
@@ -249,57 +268,57 @@ class VehicleControllerIntegrationTest {
                         .header("Authorization", "Bearer " + authToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(1))
-                .andExpect(jsonPath("$.data.content[0].vehicleNumber").value("DHAKA-METRO-KHA-2002"));
+                .andExpect(jsonPath("$.data.content[0].vehicleNumber").value("DHA-METRO-KHA-2002"));
 
-        // Filter by company, type, brand, model, status
+        // Filter by vehicleType, brand, model, fuelType, status
         mockMvc.perform(get("/api/v1/vehicles")
-                        .param("company", "Acme Logistics")
-                        .param("type", "Truck")
+                        .param("vehicleType", "TRUCK")
                         .param("brand", "Volvo")
                         .param("model", "FH16")
-                        .param("status", "ACTIVE")
+                        .param("fuelType", "DIESEL")
+                        .param("status", "Active")
                         .header("Authorization", "Bearer " + authToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(1))
-                .andExpect(jsonPath("$.data.content[0].vehicleNumber").value("DHAKA-METRO-GA-1001"));
+                .andExpect(jsonPath("$.data.content[0].vehicleNumber").value("DHA-METRO-GA-1001"));
     }
 
     @Test
     @DisplayName("Get by ID, Update (same number allowed, conflicting number rejected), and Delete flow")
     void testGetUpdateAndDeleteVehicleFlow() throws Exception {
         Vehicle first = vehicleRepository.save(Vehicle.builder()
-                .vehicleNumber("DHAKA-METRO-GA-1111")
-                .company("Acme Logistics")
-                .type("Sedan")
+                .vehicleNumber("DHA-METRO-GA-1111")
+                .vehicleType(VehicleType.CAR)
                 .brand("Toyota")
                 .model("Camry")
-                .status("ACTIVE")
+                .fuelType(FuelType.OCTANE)
+                .status(VehicleStatus.Available)
                 .build());
 
         Vehicle second = vehicleRepository.save(Vehicle.builder()
-                .vehicleNumber("DHAKA-METRO-GA-2222")
-                .company("Beta Fleet")
-                .type("SUV")
+                .vehicleNumber("DHA-METRO-GA-2222")
+                .vehicleType(VehicleType.SUV)
                 .brand("Honda")
                 .model("CR-V")
-                .status("ACTIVE")
+                .fuelType(FuelType.PETROL)
+                .status(VehicleStatus.Available)
                 .build());
 
         // Get by ID
         mockMvc.perform(get("/api/v1/vehicles/{id}", first.getId())
                         .header("Authorization", "Bearer " + authToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.vehicleNumber").value("DHAKA-METRO-GA-1111"));
+                .andExpect(jsonPath("$.data.vehicleNumber").value("DHA-METRO-GA-1111"));
 
         // Update keeping own vehicleNumber -> 200 OK
         String validUpdatePayload = """
                 {
-                    "vehicleNumber": "DHAKA-METRO-GA-1111",
-                    "company": "Acme Logistics",
-                    "type": "Sedan",
+                    "vehicleNumber": "DHA-METRO-GA-1111",
+                    "vehicleType": "CAR",
                     "brand": "Toyota",
                     "model": "Camry Hybrid",
-                    "status": "MAINTENANCE"
+                    "fuelType": "OCTANE",
+                    "status": "Maintence"
                 }
                 """;
 
@@ -309,17 +328,17 @@ class VehicleControllerIntegrationTest {
                         .content(validUpdatePayload))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.model").value("Camry Hybrid"))
-                .andExpect(jsonPath("$.data.status").value("MAINTENANCE"));
+                .andExpect(jsonPath("$.data.status").value("Maintence"));
 
         // Update to another existing vehicle's number -> 409 Conflict
         String conflictingUpdatePayload = """
                 {
-                    "vehicleNumber": "DHAKA-METRO-GA-2222",
-                    "company": "Acme Logistics",
-                    "type": "Sedan",
+                    "vehicleNumber": "DHA-METRO-GA-2222",
+                    "vehicleType": "CAR",
                     "brand": "Toyota",
                     "model": "Camry Hybrid",
-                    "status": "ACTIVE"
+                    "fuelType": "OCTANE",
+                    "status": "Available"
                 }
                 """;
 

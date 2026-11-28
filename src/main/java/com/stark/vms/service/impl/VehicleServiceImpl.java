@@ -3,6 +3,9 @@ package com.stark.vms.service.impl;
 import com.stark.vms.dto.request.VehicleRequest;
 import com.stark.vms.dto.response.VehicleResponse;
 import com.stark.vms.entity.Vehicle;
+import com.stark.vms.enums.FuelType;
+import com.stark.vms.enums.VehicleStatus;
+import com.stark.vms.enums.VehicleType;
 import com.stark.vms.exception.DuplicateResourceException;
 import com.stark.vms.exception.ResourceNotFoundException;
 import com.stark.vms.repository.VehicleRepository;
@@ -36,13 +39,20 @@ public class VehicleServiceImpl implements VehicleService {
             throw new DuplicateResourceException("Vehicle with number '" + cleanVehicleNumber + "' already exists");
         }
 
+        VehicleStatus status = request.getStatus() != null ? request.getStatus() : VehicleStatus.Available;
+
         Vehicle vehicle = Vehicle.builder()
                 .vehicleNumber(cleanVehicleNumber)
-                .company(request.getCompany().trim())
-                .type(request.getType().trim())
+                .vehicleType(request.getVehicleType())
                 .brand(request.getBrand().trim())
                 .model(request.getModel().trim())
-                .status(request.getStatus().trim())
+                .manufacturingYear(request.getManufacturingYear())
+                .color(request.getColor() != null ? request.getColor().trim() : null)
+                .fuelType(request.getFuelType())
+                .seatingCapacity(request.getSeatingCapacity())
+                .driverName(request.getDriverName() != null ? request.getDriverName().trim() : null)
+                .driverPhone(request.getDriverPhone() != null ? request.getDriverPhone().trim() : null)
+                .status(status)
                 .build();
 
         Vehicle saved = vehicleRepository.save(vehicle);
@@ -65,17 +75,24 @@ public class VehicleServiceImpl implements VehicleService {
 
         String cleanVehicleNumber = request.getVehicleNumber().trim();
 
-        // Check duplicate vehicle number excluding the current vehicle ID
+        // Check duplicate vehicle number excluding current vehicle ID
         if (vehicleRepository.existsByVehicleNumberAndIdNot(cleanVehicleNumber, id)) {
             throw new DuplicateResourceException("Vehicle with number '" + cleanVehicleNumber + "' already exists");
         }
 
         existing.setVehicleNumber(cleanVehicleNumber);
-        existing.setCompany(request.getCompany().trim());
-        existing.setType(request.getType().trim());
+        existing.setVehicleType(request.getVehicleType());
         existing.setBrand(request.getBrand().trim());
         existing.setModel(request.getModel().trim());
-        existing.setStatus(request.getStatus().trim());
+        existing.setManufacturingYear(request.getManufacturingYear());
+        existing.setColor(request.getColor() != null ? request.getColor().trim() : null);
+        existing.setFuelType(request.getFuelType());
+        existing.setSeatingCapacity(request.getSeatingCapacity());
+        existing.setDriverName(request.getDriverName() != null ? request.getDriverName().trim() : null);
+        existing.setDriverPhone(request.getDriverPhone() != null ? request.getDriverPhone().trim() : null);
+        if (request.getStatus() != null) {
+            existing.setStatus(request.getStatus());
+        }
 
         Vehicle updated = vehicleRepository.save(existing);
         return VehicleResponse.fromEntity(updated);
@@ -92,19 +109,29 @@ public class VehicleServiceImpl implements VehicleService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<VehicleResponse> getVehicles(String search, String company, String type, String brand, String model, String status, Pageable pageable) {
+    public Page<VehicleResponse> getVehicles(
+            String search,
+            VehicleType vehicleType,
+            String brand,
+            String model,
+            FuelType fuelType,
+            VehicleStatus status,
+            Pageable pageable) {
+
         Specification<Vehicle> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
             if (search != null && !search.isBlank()) {
                 String searchPattern = "%" + search.trim().toLowerCase() + "%";
-                predicates.add(cb.like(cb.lower(root.get("vehicleNumber")), searchPattern));
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("vehicleNumber")), searchPattern),
+                        cb.like(cb.lower(root.get("brand")), searchPattern),
+                        cb.like(cb.lower(root.get("model")), searchPattern),
+                        cb.like(cb.lower(root.get("driverName")), searchPattern)
+                ));
             }
-            if (company != null && !company.isBlank()) {
-                predicates.add(cb.equal(cb.lower(root.get("company")), company.trim().toLowerCase()));
-            }
-            if (type != null && !type.isBlank()) {
-                predicates.add(cb.equal(cb.lower(root.get("type")), type.trim().toLowerCase()));
+            if (vehicleType != null) {
+                predicates.add(cb.equal(root.get("vehicleType"), vehicleType));
             }
             if (brand != null && !brand.isBlank()) {
                 predicates.add(cb.equal(cb.lower(root.get("brand")), brand.trim().toLowerCase()));
@@ -112,8 +139,11 @@ public class VehicleServiceImpl implements VehicleService {
             if (model != null && !model.isBlank()) {
                 predicates.add(cb.equal(cb.lower(root.get("model")), model.trim().toLowerCase()));
             }
-            if (status != null && !status.isBlank()) {
-                predicates.add(cb.equal(cb.lower(root.get("status")), status.trim().toLowerCase()));
+            if (fuelType != null) {
+                predicates.add(cb.equal(root.get("fuelType"), fuelType));
+            }
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));

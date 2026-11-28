@@ -2,6 +2,9 @@ package com.stark.vms.service;
 
 import com.stark.vms.dto.request.VehicleRequest;
 import com.stark.vms.dto.response.VehicleResponse;
+import com.stark.vms.enums.FuelType;
+import com.stark.vms.enums.VehicleStatus;
+import com.stark.vms.enums.VehicleType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -15,5 +18,13 @@ public interface VehicleService {
 
     void deleteVehicle(Long id);
 
-    Page<VehicleResponse> getVehicles(String search, String company, String type, String brand, String model, String status, Pageable pageable);
+    Page<VehicleResponse> getVehicles(
+            String search,
+            VehicleType vehicleType,
+            String brand,
+            String model,
+            FuelType fuelType,
+            VehicleStatus status,
+            Pageable pageable
+    );
 }

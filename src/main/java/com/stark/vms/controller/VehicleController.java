@@ -5,6 +5,9 @@ import com.stark.vms.dto.request.VehicleRequest;
 import com.stark.vms.dto.response.ApiResponse;
 import com.stark.vms.dto.response.PageResponse;
 import com.stark.vms.dto.response.VehicleResponse;
+import com.stark.vms.enums.FuelType;
+import com.stark.vms.enums.VehicleStatus;
+import com.stark.vms.enums.VehicleType;
 import com.stark.vms.exception.ErrorResponse;
 import com.stark.vms.service.VehicleService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,7 +35,9 @@ import java.util.Set;
 public class VehicleController {
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
-            "id", "vehicleNumber", "company", "type", "brand", "model", "status", "createdAt", "updatedAt"
+            "id", "vehicleNumber", "vehicleType", "brand", "model",
+            "manufacturingYear", "color", "fuelType", "seatingCapacity",
+            "driverName", "driverPhone", "status", "createdAt", "updatedAt"
     );
 
     private final VehicleService vehicleService;
@@ -75,7 +80,7 @@ public class VehicleController {
     @GetMapping
     @Operation(
             summary = "Get vehicle list",
-            description = "Retrieves a paginated list of vehicles with optional sorting, vehicle number search, and attribute filtering."
+            description = "Retrieves a paginated list of vehicles with optional sorting, search, and attribute filtering."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Vehicles retrieved successfully"),
@@ -101,24 +106,24 @@ public class VehicleController {
             @Parameter(description = "Page size (1 to 100)", example = "10")
             @RequestParam(defaultValue = "10") int size,
             @Parameter(
-                    description = "Field to sort by (id, vehicleNumber, company, type, brand, model, status, createdAt, updatedAt)",
+                    description = "Field to sort by (id, vehicleNumber, vehicleType, brand, model, manufacturingYear, color, fuelType, seatingCapacity, driverName, driverPhone, status, createdAt, updatedAt)",
                     example = "createdAt"
             )
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @Parameter(description = "Sort direction: asc or desc", example = "desc")
             @RequestParam(defaultValue = "desc") String sortDir,
-            @Parameter(description = "Partial case-insensitive search against vehicleNumber", example = "DHAKA")
+            @Parameter(description = "Partial case-insensitive search against vehicleNumber, brand, model, or driverName", example = "DHA-METRO")
             @RequestParam(required = false) String search,
-            @Parameter(description = "Exact case-insensitive filter by company", example = "Acme Logistics")
-            @RequestParam(required = false) String company,
-            @Parameter(description = "Exact case-insensitive filter by vehicle type", example = "Truck")
-            @RequestParam(required = false) String type,
-            @Parameter(description = "Exact case-insensitive filter by brand", example = "Volvo")
+            @Parameter(description = "Exact filter by vehicle type (CAR, SUV, MICROBUS, VAN, TRUCK, PICKUP)", example = "CAR")
+            @RequestParam(required = false) VehicleType vehicleType,
+            @Parameter(description = "Exact case-insensitive filter by brand", example = "Toyota")
             @RequestParam(required = false) String brand,
-            @Parameter(description = "Exact case-insensitive filter by model", example = "FH16")
+            @Parameter(description = "Exact case-insensitive filter by model", example = "Corolla Altis")
             @RequestParam(required = false) String model,
-            @Parameter(description = "Exact case-insensitive filter by status", example = "ACTIVE")
-            @RequestParam(required = false) String status
+            @Parameter(description = "Exact filter by fuel type (OCTANE, PETROL, DIESEL, CNG, LPG)", example = "OCTANE")
+            @RequestParam(required = false) FuelType fuelType,
+            @Parameter(description = "Exact filter by status (Available, Active, Inactive, Maintence, AVAILABLE, IN_USE, MAINTENANCE)", example = "Available")
+            @RequestParam(required = false) VehicleStatus status
     ) {
         if (!ALLOWED_SORT_FIELDS.contains(sortBy)) {
             throw new IllegalArgumentException("Invalid sortBy field: " + sortBy);
@@ -135,7 +140,7 @@ public class VehicleController {
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(direction, sortBy));
 
         Page<VehicleResponse> vehiclesPage = vehicleService.getVehicles(
-                search, company, type, brand, model, status, pageable
+                search, vehicleType, brand, model, fuelType, status, pageable
         );
 
         return ResponseEntity.ok(ApiResponse.success(
