@@ -293,9 +293,27 @@ Render builds this repository directly from the existing `Dockerfile` (Runtime: 
    | `SWAGGER_ENABLED` | `true` to keep Swagger reachable under the `prod` profile |
 
 3. Do **not** set `SERVER_PORT` or `PORT` — Render injects `PORT` and `server.port=${PORT:${SERVER_PORT:8080}}` binds to it automatically.
-4. If your MySQL provider requires TLS, also set `SPRING_DATASOURCE_URL` to override the whole URL:
-   `jdbc:mysql://HOST:PORT/DB_NAME?useSSL=true&serverTimezone=UTC`
+4. TiDB Cloud Serverless requires TLS, so also set `SPRING_DATASOURCE_URL` to override the full JDBC URL:
+   ```text
+   jdbc:mysql://<TIDB_HOST>:4000/stark_vms?sslMode=REQUIRED&serverTimezone=UTC&allowPublicKeyRetrieval=true
+   ```
+   The default URL in `application.properties` uses `useSSL=false`, which TiDB rejects.
 5. `docker-compose.yml` is **not** used by Render (one container per service); it stays for local development only.
+
+#### TiDB Cloud Serverless (used by this project)
+
+The `stark_vms` database is hosted on TiDB Cloud Serverless (MySQL 8.0-compatible). Flyway applies `V1`–`V3` automatically on first boot, then `DataSeeder` inserts 2 users and 20 vehicles.
+
+| Key | Value |
+|---|---|
+| `DB_HOST` | `<cluster-id>.prod.aws.tidbcloud.com` (e.g. `gateway01.ap-southeast-1.prod.aws.tidbcloud.com`) |
+| `DB_PORT` | `4000` |
+| `DB_NAME` | `stark_vms` |
+| `DB_USERNAME` | `<cluster-prefix>.root` |
+| `DB_PASSWORD` | TiDB root password |
+| `SPRING_DATASOURCE_URL` | `jdbc:mysql://HOST:4000/stark_vms?sslMode=REQUIRED&serverTimezone=UTC&allowPublicKeyRetrieval=true` |
+
+Note: TiDB Serverless supports `AUTO_INCREMENT` and `ON UPDATE CURRENT_TIMESTAMP`, so the existing migration scripts run unmodified.
 
 Resulting URLs: `https://<service-name>.onrender.com/api/v1/health` and `https://<service-name>.onrender.com/swagger-ui.html`.
 
