@@ -27,7 +27,7 @@ A secure, maintainable, RESTful backend service built with Java and Spring Boot 
 | Build Tool | Apache Maven (Maven Wrapper `mvnw` / `mvnw.cmd` included) |
 | Web & Validation | Spring WebMVC, Jakarta Bean Validation (`spring-boot-starter-validation`) |
 | Persistence | Spring Data JPA, Hibernate ORM |
-| Database & Migrations | MySQL 8, MySQL Connector/J, Flyway (`spring-boot-starter-flyway`, `flyway-mysql`) |
+| Database & Migrations | TiDB Cloud Serverless (MySQL 8.0-compatible), MySQL Connector/J, Flyway (`spring-boot-starter-flyway`, `flyway-mysql`) |
 | Security & Auth | Spring Security, BCrypt Password Encoder, JJWT `0.12.6` |
 | API Documentation | Springdoc OpenAPI / Swagger UI (`springdoc-openapi-starter-webmvc-ui:2.8.5`) |
 | Utilities | Lombok |
@@ -52,7 +52,7 @@ HTTP Request ──► Security Filter Chain (JwtAuthenticationFilter)
                  Repository Layer        (Spring Data JPA + JpaSpecificationExecutor)
                        │
                        ▼
-                 MySQL Database          (Flyway-managed schema & unique constraints)
+                 TiDB Cloud (MySQL-compatible)  (Flyway-managed schema & unique constraints)
 ```
 
 Key architectural guarantees:
@@ -143,15 +143,18 @@ stark-vms-backend/
 
 - **Docker & Docker Compose:** Docker Desktop (or Docker Engine + Compose v2)
 - **Java Development Kit (JDK):** Version 21 or newer (for local runs without Docker)
-- **MySQL Server:** Version 8.0 or newer (for local runs without Docker)
+- **TiDB Cloud Serverless account** (the project's database) — no local database server required
+- **Java Development Kit (JDK):** Version 21 or newer (for local runs without Docker)
 - **Maven:** Optional (the Maven Wrapper `./mvnw` / `mvnw.cmd` is included)
 
 ---
 
-## 6. MySQL Database Setup
+## 6. Database Setup (TiDB Cloud Serverless)
 
-1. Start your MySQL Server (default port `3306`).
-2. Create the `stark_vms` database:
+This project uses **TiDB Cloud Serverless** as its database. TiDB is MySQL 8.0-compatible, so the existing `mysql-connector-j` driver, `flyway-mysql` module, and MySQL-style DDL all work unmodified.
+
+1. In the TiDB Cloud console, open your cluster and copy the connection details from **Connect**.
+2. Create the `stark_vms` database (once per cluster):
 
 ```sql
 CREATE DATABASE IF NOT EXISTS stark_vms
@@ -159,7 +162,7 @@ CREATE DATABASE IF NOT EXISTS stark_vms
   COLLATE utf8mb4_unicode_ci;
 ```
 
-3. Schema tables (`users` and `vehicles`), unique constraints (`uq_users_email`, `uq_vehicles_vehicle_number`), and search indexes are created and version-controlled automatically by **Flyway** on startup via:
+3. Schema tables and indexes are then created and version-controlled automatically by **Flyway** on startup via:
    - `src/main/resources/db/migration/V1__create_users_table.sql`
    - `src/main/resources/db/migration/V2__create_vehicles_table.sql`
    - `src/main/resources/db/migration/V3__update_vehicles_table_schema.sql`
@@ -189,7 +192,7 @@ CREATE DATABASE IF NOT EXISTS stark_vms
      18. `CTG-METRO-GHA-13-9003` | SUV | Hyundai Tucson | 2023 | Dark Grey | HYBRID | 5 Seats | Imran Hossain (+8801711000018) | Available
      19. `SYL-METRO-GA-11-9004` | CAR | BYD Atto 3 | 2024 | Blue | ELECTRIC | 5 Seats | Zahidul Islam (+8801711000019) | Available
      20. `RAJ-METRO-CHA-15-9005` | MICROBUS | Toyota Noah | 2021 | Black | HYBRID | 8 Seats | Alamin Mia (+8801711000020) | Inactive
-   - Alternatively, execute the raw SQL script `src/main/resources/db/mock-data.sql` directly into MySQL.
+   - Alternatively, execute the raw SQL script `src/main/resources/db/mock-data.sql` directly into the database.
 
 ---
 
@@ -214,24 +217,25 @@ Private credentials must **never** be committed to Git. `.env` and `.env.*` are 
    |---|---|---|
    | `SPRING_PROFILES_ACTIVE` | Active Spring profile (`dev` or `prod`) | `dev` |
    | `SERVER_PORT` | HTTP server port | `8080` |
-   | `DB_HOST` | MySQL host | `localhost` |
-   | `DB_PORT` | MySQL port | `3306` |
-   | `DB_NAME` | MySQL database name | `stark_vms` |
-   | `DB_USERNAME` | MySQL username | `root` |
-   | `DB_PASSWORD` | MySQL password | `your_password` |
+   | `DB_HOST` | TiDB cluster host | `gateway01.ap-southeast-1.prod.aws.tidbcloud.com` |
+   | `DB_PORT` | TiDB port | `4000` |
+   | `DB_NAME` | TiDB database name | `stark_vms` |
+   | `DB_USERNAME` | TiDB username (`<cluster-prefix>.root`) | `2wX5PAdTSjAHaYv.root` |
+   | `DB_PASSWORD` | TiDB password | `your_tidb_password` |
+   | `DB_SSL_MODE` | TLS mode; TiDB Serverless requires `REQUIRED` | `REQUIRED` |
    | `JWT_SECRET` | HMAC-SHA signing secret (min 32 bytes) | *(generate random 32+ char key)* |
    | `JWT_EXPIRATION` | Token lifetime in milliseconds (`86400000` = 24h) | `86400000` |
    | `CORS_ALLOWED_ORIGINS` | Comma-separated allowed frontend origins | `*` (dev) / `https://app.example.com` (prod) |
    | `SEEDING_ENABLED` | Enable automatic startup seeding of mock vehicles/users | `true` |
    | `SWAGGER_ENABLED` | Enable Swagger UI / OpenAPI in production profile | `true` (dev) / `false` (prod) |
 
-`EnvLoader` automatically loads `.env` before Spring Boot starts. In containerized/cloud deployments, real OS environment variables take precedence over `.env`. Inside Docker Compose, `DB_HOST` is automatically set to `db` to connect to the bundled MySQL 8 service over the `stark-vms-net` Docker network.
+`EnvLoader` automatically loads `.env` before Spring Boot starts. In containerized/cloud deployments, real OS environment variables take precedence over `.env`. Docker Compose passes the same variables to the container, so both local and containerized runs connect to the same TiDB cluster.
 
 ---
 
 ## 8. Application Configuration
 
-- **`application.properties`**: Shared base configuration (`spring.profiles.default=dev`, MySQL JDBC settings, `spring.jpa.hibernate.ddl-auto=validate`, Flyway enabled, JWT placeholders with no hardcoded secret fallback). `server.port=${PORT:${SERVER_PORT:8080}}` so PaaS platforms (Render, Railway, Heroku) can inject their own `PORT`.
+- **`application.properties`**: Shared base configuration (`spring.profiles.default=dev`, TiDB JDBC settings with `sslMode=REQUIRED`, `spring.jpa.hibernate.ddl-auto=validate`, Flyway enabled, JWT placeholders with no hardcoded secret fallback). `server.port=${PORT:${SERVER_PORT:8080}}` so PaaS platforms (Render, Railway, Heroku) can inject their own `PORT`.
 - **`application-dev.properties`**: Enables `DEBUG` logging for `com.stark.vms` and enables Swagger UI / OpenAPI endpoints.
 - **`application-prod.properties`**: Requires `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET` explicitly from environment variables, hides error stacktraces/messages from container defaults, sets `INFO` logging, and disables Swagger UI unless `SWAGGER_ENABLED=true`.
 
@@ -241,9 +245,9 @@ Private credentials must **never** be committed to Git. `.env` and `.env.*` are 
 
 ### Docker (Recommended)
 
-The project includes a multi-stage `Dockerfile` (`maven:3.9-eclipse-temurin-21-alpine` build stage + `eclipse-temurin:21-jre-alpine` runtime stage) and `docker-compose.yml` with the Spring Boot `app` service and a MySQL 8 `db` service connected via a dedicated Docker bridge network (`stark-vms-net`).
+The project includes a multi-stage `Dockerfile` (`maven:3.9-eclipse-temurin-21-alpine` build stage + `eclipse-temurin:21-jre-alpine` runtime stage) and a `docker-compose.yml` with a single `app` service. The database is **not** containerized — the app connects to TiDB Cloud over TLS, so the stack matches production exactly.
 
-1. Ensure `.env` exists in the project root with your configuration (at minimum `JWT_SECRET`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`).
+1. Ensure `.env` exists in the project root with your TiDB connection details and `JWT_SECRET`.
 2. Build the Docker image:
    ```bash
    docker compose build
@@ -264,6 +268,9 @@ The project includes a multi-stage `Dockerfile` (`maven:3.9-eclipse-temurin-21-a
    ```bash
    docker compose down
    ```
+
+> [!NOTE]
+> `docker compose down` no longer removes a database volume, because the database lives in TiDB Cloud rather than in a container.
 
 **Docker Endpoints:**
 - **Backend API Base URL:** `http://localhost:8080/api/v1`
@@ -319,7 +326,7 @@ Resulting URLs: `https://<service-name>.onrender.com/api/v1/health` and `https:/
 
 ### Run Locally Without Docker (Development Mode)
 
-Start a local MySQL 8 server, configure `.env`, then run:
+Start a TiDB Cloud cluster (or any MySQL-compatible server), configure `.env` with its connection details, then run:
 
 **Windows:**
 ```powershell
