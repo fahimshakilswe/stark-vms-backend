@@ -231,7 +231,7 @@ Private credentials must **never** be committed to Git. `.env` and `.env.*` are 
 
 ## 8. Application Configuration
 
-- **`application.properties`**: Shared base configuration (`spring.profiles.default=dev`, MySQL JDBC settings, `spring.jpa.hibernate.ddl-auto=validate`, Flyway enabled, JWT placeholders with no hardcoded secret fallback).
+- **`application.properties`**: Shared base configuration (`spring.profiles.default=dev`, MySQL JDBC settings, `spring.jpa.hibernate.ddl-auto=validate`, Flyway enabled, JWT placeholders with no hardcoded secret fallback). `server.port=${PORT:${SERVER_PORT:8080}}` so PaaS platforms (Render, Railway, Heroku) can inject their own `PORT`.
 - **`application-dev.properties`**: Enables `DEBUG` logging for `com.stark.vms` and enables Swagger UI / OpenAPI endpoints.
 - **`application-prod.properties`**: Requires `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET` explicitly from environment variables, hides error stacktraces/messages from container defaults, sets `INFO` logging, and disables Swagger UI unless `SWAGGER_ENABLED=true`.
 
@@ -270,6 +270,34 @@ The project includes a multi-stage `Dockerfile` (`maven:3.9-eclipse-temurin-21-a
 - **Health Check:** `http://localhost:8080/api/v1/health`
 - **Swagger UI:** `http://localhost:8080/swagger-ui.html`
 - **OpenAPI 3 JSON:** `http://localhost:8080/v3/api-docs`
+
+### Deploy to Render
+
+Render builds this repository directly from the existing `Dockerfile` (Runtime: **Docker**). Render's own managed database is **PostgreSQL**, but this backend is MySQL-only (`mysql-connector-j`, `flyway-mysql`, and MySQL-specific `AUTO_INCREMENT` / `ON UPDATE CURRENT_TIMESTAMP` DDL), so point it at an external managed MySQL instance (Aiven, Railway, TiDB Cloud, Clever Cloud, etc.).
+
+1. Create a new **Web Service** → connect this repository → Language: **Docker** → Health Check Path: **`/api/v1/health`**.
+2. Add these Environment Variables in Render (Settings → Environment):
+
+   | Key | Value |
+   |---|---|
+   | `DB_HOST` | your MySQL host, e.g. `mysql-xxxx.aivencloud.com` (never `localhost`, never `db`) |
+   | `DB_PORT` | your MySQL port, e.g. `25060` |
+   | `DB_NAME` | `stark_vms` (must already exist on the server) |
+   | `DB_USERNAME` | your MySQL username |
+   | `DB_PASSWORD` | your MySQL password |
+   | `JWT_SECRET` | a random 32+ character string |
+   | `JWT_EXPIRATION` | `86400000` |
+   | `CORS_ALLOWED_ORIGINS` | `*`, or your frontend origin |
+   | `SPRING_PROFILES_ACTIVE` | `prod` |
+   | `SEEDING_ENABLED` | `true` (seeds 2 users + 20 vehicles on first boot) |
+   | `SWAGGER_ENABLED` | `true` to keep Swagger reachable under the `prod` profile |
+
+3. Do **not** set `SERVER_PORT` or `PORT` — Render injects `PORT` and `server.port=${PORT:${SERVER_PORT:8080}}` binds to it automatically.
+4. If your MySQL provider requires TLS, also set `SPRING_DATASOURCE_URL` to override the whole URL:
+   `jdbc:mysql://HOST:PORT/DB_NAME?useSSL=true&serverTimezone=UTC`
+5. `docker-compose.yml` is **not** used by Render (one container per service); it stays for local development only.
+
+Resulting URLs: `https://<service-name>.onrender.com/api/v1/health` and `https://<service-name>.onrender.com/swagger-ui.html`.
 
 ### Run Locally Without Docker (Development Mode)
 
