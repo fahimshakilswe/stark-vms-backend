@@ -127,8 +127,11 @@ stark-vms-backend/
 │       ├── java/com/stark/vms/                  # Unit, integration, security, Flyway & OpenAPI tests (61 tests)
 │       └── resources/
 │           └── application-test.properties      # Isolated H2 (MySQL mode) test config
+├── .dockerignore
 ├── .env.example
 ├── .gitignore
+├── Dockerfile
+├── docker-compose.yml
 ├── mvnw / mvnw.cmd
 ├── pom.xml
 └── README.md
@@ -138,8 +141,9 @@ stark-vms-backend/
 
 ## 5. Prerequisites
 
-- **Java Development Kit (JDK):** Version 21 or newer
-- **MySQL Server:** Version 8.0 or newer (for running the application locally)
+- **Docker & Docker Compose:** Docker Desktop (or Docker Engine + Compose v2)
+- **Java Development Kit (JDK):** Version 21 or newer (for local runs without Docker)
+- **MySQL Server:** Version 8.0 or newer (for local runs without Docker)
 - **Maven:** Optional (the Maven Wrapper `./mvnw` / `mvnw.cmd` is included)
 
 ---
@@ -218,8 +222,10 @@ Private credentials must **never** be committed to Git. `.env` and `.env.*` are 
    | `JWT_SECRET` | HMAC-SHA signing secret (min 32 bytes) | *(generate random 32+ char key)* |
    | `JWT_EXPIRATION` | Token lifetime in milliseconds (`86400000` = 24h) | `86400000` |
    | `CORS_ALLOWED_ORIGINS` | Comma-separated allowed frontend origins | `*` (dev) / `https://app.example.com` (prod) |
+   | `SEEDING_ENABLED` | Enable automatic startup seeding of mock vehicles/users | `true` |
+   | `SWAGGER_ENABLED` | Enable Swagger UI / OpenAPI in production profile | `true` (dev) / `false` (prod) |
 
-`EnvLoader` automatically loads `.env` before Spring Boot starts. In containerized/cloud deployments, real OS environment variables take precedence over `.env`.
+`EnvLoader` automatically loads `.env` before Spring Boot starts. In containerized/cloud deployments, real OS environment variables take precedence over `.env`. Inside Docker Compose, `DB_HOST` is automatically set to `db` to connect to the bundled MySQL 8 service over the `stark-vms-net` Docker network.
 
 ---
 
@@ -231,9 +237,43 @@ Private credentials must **never** be committed to Git. `.env` and `.env.*` are 
 
 ---
 
-## 9. How to Run the Backend
+## 9. How to Build and Run the Backend
 
-### Development Mode
+### Docker (Recommended)
+
+The project includes a multi-stage `Dockerfile` (`maven:3.9-eclipse-temurin-21-alpine` build stage + `eclipse-temurin:21-jre-alpine` runtime stage) and `docker-compose.yml` with the Spring Boot `app` service and a MySQL 8 `db` service connected via a dedicated Docker bridge network (`stark-vms-net`).
+
+1. Ensure `.env` exists in the project root with your configuration (at minimum `JWT_SECRET`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`).
+2. Build the Docker image:
+   ```bash
+   docker compose build
+   ```
+3. Start the containers in detached mode:
+   ```bash
+   docker compose up -d
+   ```
+4. Verify running containers:
+   ```bash
+   docker ps
+   ```
+5. View application logs:
+   ```bash
+   docker compose logs -f
+   ```
+6. Stop and remove containers:
+   ```bash
+   docker compose down
+   ```
+
+**Docker Endpoints:**
+- **Backend API Base URL:** `http://localhost:8080/api/v1`
+- **Health Check:** `http://localhost:8080/api/v1/health`
+- **Swagger UI:** `http://localhost:8080/swagger-ui.html`
+- **OpenAPI 3 JSON:** `http://localhost:8080/v3/api-docs`
+
+### Run Locally Without Docker (Development Mode)
+
+Start a local MySQL 8 server, configure `.env`, then run:
 
 **Windows:**
 ```powershell
@@ -245,7 +285,7 @@ Private credentials must **never** be committed to Git. `.env` and `.env.*` are 
 ./mvnw spring-boot:run
 ```
 
-### Build & Run Production JAR
+### Build & Run Production JAR Locally
 
 1. Build the executable JAR:
    ```powershell

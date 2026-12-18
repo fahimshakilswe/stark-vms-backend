@@ -1,0 +1,31 @@
+# Build output
+target/
+
+# Git metadata
+.git/
+.gitignore
+
+# IDE and editor files
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+*~
+
+# Local environment and secret files
+.env
+.env.*
+!.env.example
+application-local.properties
+application-local.yml
+
+# OS files
+.DS_Store
+Thumbs.db
